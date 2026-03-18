@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<title>{{ app_name }} — Real-time Chat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/static/style.css"/>
+</head>
+<body>
+
+<!-- ═══ AUTH ═══════════════════════════════════════════════════════ -->
+<div id="auth-screen" class="screen active">
+  <div class="auth-bg"><div class="auth-grid"></div></div>
+  <div class="auth-panel">
+    <div class="auth-logo">
+      <span class="logo-symbol">▲</span>
+      <span class="logo-text">{{ app_name }}</span>
+    </div>
+    <p class="auth-tagline">{{ app_version }} · {{ app_tagline }}</p>
+    <div class="tab-bar">
+      <button class="tab active" data-tab="login">Sign in</button>
+      <button class="tab" data-tab="register">Register</button>
+    </div>
+    <form id="login-form" class="auth-form active">
+      <div class="field"><label>Email</label><input type="email" id="login-email" placeholder="you@example.com" autocomplete="email"/></div>
+      <div class="field"><label>Password</label><input type="password" id="login-password" placeholder="••••••••" autocomplete="current-password"/></div>
+      <div id="login-error" class="form-error hidden"></div>
+      <button type="submit" class="btn-primary"><span class="btn-label">Sign in</span><span class="btn-loader hidden"></span></button>
+    </form>
+    <form id="register-form" class="auth-form">
+      <div class="field">
+        <label>Choose your avatar</label>
+        <div class="reg-av-preview-row">
+          <div id="reg-av-preview" class="reg-av-preview">?</div>
+          <button type="button" id="reg-av-pick-btn" class="btn-outline">Browse avatars</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Avatar background</label>
+        <div id="reg-bg-swatches" class="bg-swatches"></div>
+        <input type="hidden" id="reg-avatar-id" value=""/>
+        <input type="hidden" id="reg-avatar-bg" value="#5b6af0"/>
+      </div>
+      <div class="field"><label>Username</label><input type="text" id="reg-username" placeholder="yourname" autocomplete="username"/></div>
+      <div class="field"><label>Email</label><input type="email" id="reg-email" placeholder="you@example.com" autocomplete="email"/></div>
+      <div class="field"><label>Password</label><input type="password" id="reg-password" placeholder="min 6 characters" autocomplete="new-password"/></div>
+      <div id="register-error" class="form-error hidden"></div>
+      <button type="submit" class="btn-primary"><span class="btn-label">Create account</span><span class="btn-loader hidden"></span></button>
+    </form>
+  </div>
+</div>
+
+<!-- ═══ APP ════════════════════════════════════════════════════════ -->
+<div id="app-screen" class="screen">
+
+  <!-- TOPBAR -->
+  <header id="topbar">
+    <div class="topbar-left">
+      <button id="sidebar-toggle-btn" class="icon-btn" title="Toggle sidebar">
+        <span class="hamburger"><span></span><span></span><span></span></span>
+      </button>
+      <div class="topbar-brand">
+        <span class="topbar-logo-sym">▲</span>
+        <span class="topbar-logo-name">{{ app_name }}</span>
+        <span class="topbar-version">{{ app_version }}</span>
+      </div>
+    </div>
+    <div class="topbar-center" id="topbar-room-info"></div>
+    <div class="topbar-right">
+      <!-- System-wide online counter -->
+      <div id="system-online-badge" class="system-online-badge" title="Users online">
+        <span class="online-dot"></span>
+        <span id="system-online-count">0</span>
+        <span class="online-label">online</span>
+      </div>
+      <button id="topbar-user-btn" class="topbar-user-btn" title="Profile settings">
+        <div id="topbar-avatar" class="topbar-avatar"></div>
+        <span id="topbar-username" class="topbar-username"></span>
+      </button>
+      <button id="theme-btn" class="icon-btn" title="Change theme">◑</button>
+      <button id="logout-btn" class="icon-btn" title="Sign out">⏻</button>
+    </div>
+  </header>
+
+  <div id="sidebar-overlay" class="sidebar-overlay"></div>
+
+  <!-- SIDEBAR -->
+  <aside id="sidebar">
+    <div class="sidebar-user-card" id="sidebar-user-card">
+      <div class="suc-avatar-wrap">
+        <div id="user-avatar-sidebar" class="suc-avatar"></div>
+        <span class="suc-status-dot online"></span>
+      </div>
+      <div class="suc-info">
+        <span class="suc-name" id="user-name-sidebar">Username</span>
+        <span class="suc-status">● online</span>
+      </div>
+      <div class="suc-actions">
+        <button id="sidebar-nickname-btn" class="icon-btn small" title="Edit nickname">✎</button>
+        <button id="sidebar-av-settings-btn" class="icon-btn small" title="Avatar settings">◉</button>
+      </div>
+    </div>
+    <div class="sidebar-section">
+      <div class="section-header">
+        <span>CHANNELS</span>
+        <button id="new-room-btn" class="icon-btn small" title="New channel">+</button>
+      </div>
+      <div id="room-list" class="room-list"><div class="empty-rooms">No rooms yet.</div></div>
+    </div>
+    <div class="sidebar-section discover-section">
+      <div class="section-header">
+        <span>DISCOVER</span>
+        <button id="refresh-public-btn" class="icon-btn small">↻</button>
+      </div>
+      <div id="public-room-list" class="room-list"></div>
+    </div>
+  </aside>
+
+  <!-- CHAT -->
+  <main id="chat-area">
+    <div id="empty-state" class="empty-state">
+      <div class="empty-icon">▲</div>
+      <h2>{{ app_name }}</h2>
+      <p>Select a channel or create a new one</p>
+    </div>
+    <div id="active-chat" class="active-chat hidden">
+      <div class="chat-header">
+        <div class="chat-header-left">
+          <span class="channel-hash">#</span>
+          <span id="chat-room-name" class="chat-room-name">general</span>
+          <span id="chat-room-desc" class="chat-room-desc"></span>
+        </div>
+        <div class="chat-header-right">
+          <span id="member-count"></span>
+          <button id="search-toggle-btn" class="icon-btn" title="Search">⌕</button>
+          <button id="members-toggle-btn" class="icon-btn" title="Members">⊞</button>
+          <button id="room-options-btn" class="icon-btn" title="Options">⋮</button>
+          <div id="room-options-menu" class="dropdown-menu hidden">
+            <button class="dropdown-item" id="rename-room-btn">Rename channel</button>
+            <button class="dropdown-item" id="add-member-btn" style="display:none">Add member</button>
+            <button class="dropdown-item" id="leave-room-btn">Leave channel</button>
+            <button class="dropdown-item danger hidden" id="delete-room-btn">Delete channel</button>
+          </div>
+        </div>
+      </div>
+      <div id="search-bar" class="search-bar hidden">
+        <input type="text" id="search-input" placeholder="Search messages…"/>
+        <button id="search-close-btn" class="icon-btn">✕</button>
+      </div>
+      <div id="messages-container" class="messages-container">
+        <div id="messages-list" class="messages-list"></div>
+        <div id="typing-indicator" class="typing-indicator hidden">
+          <span class="typing-dots"><span></span><span></span><span></span></span>
+          <span id="typing-text"></span>
+        </div>
+      </div>
+      <div class="input-area">
+        <div class="input-row">
+          <button id="attach-btn" class="icon-btn attach-btn" title="Attach file">⊕</button>
+          <input type="file" id="file-input" class="hidden" accept="image/*,.pdf,.txt"/>
+          <button id="emoji-btn" class="icon-btn emoji-btn" title="Emoji">☺</button>
+          <div class="message-input-wrap">
+            <div id="file-preview" class="file-preview hidden">
+              <span id="file-preview-name"></span>
+              <button id="file-preview-clear" class="icon-btn small">✕</button>
+            </div>
+            <textarea id="message-input" placeholder="Message #general" rows="1" maxlength="2000"></textarea>
+          </div>
+          <button id="send-btn" class="send-btn" title="Send">▶</button>
+        </div>
+        <div class="input-meta"><span id="char-count" class="char-count">0 / 2000</span></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- MEMBERS PANEL -->
+  <aside id="members-panel" class="members-panel hidden">
+    <div class="panel-header">
+      <span>MEMBERS</span>
+      <button id="members-close-btn" class="icon-btn">✕</button>
+    </div>
+    <div id="members-list" class="members-list"></div>
+  </aside>
+</div>
+
+<!-- ═══ EMOJI PICKER ════════════════════════════════════════════════ -->
+<div id="emoji-picker" class="emoji-picker hidden">
+  <div class="emoji-search-wrap"><input type="text" id="emoji-search" placeholder="Search emoji…" autocomplete="off"/></div>
+  <div class="emoji-cats"></div>
+  <div id="emoji-grid" class="emoji-grid"></div>
+</div>
+
+<!-- ═══ THEME PICKER ═══════════════════════════════════════════════════ -->
+<div id="theme-panel" class="theme-panel hidden">
+  <div class="theme-panel-header">THEME</div>
+  <div class="theme-grid" id="theme-grid">
+    <button class="theme-swatch active" data-theme="dark"         title="Dark (default)">
+      <span class="ts-preview ts-dark"></span><span class="ts-label">Dark</span>
+    </button>
+    <button class="theme-swatch" data-theme="darker"        title="Midnight">
+      <span class="ts-preview ts-darker"></span><span class="ts-label">Midnight</span>
+    </button>
+    <button class="theme-swatch" data-theme="light"         title="Light">
+      <span class="ts-preview ts-light"></span><span class="ts-label">Light</span>
+    </button>
+    <button class="theme-swatch" data-theme="forest"        title="Forest">
+      <span class="ts-preview ts-forest"></span><span class="ts-label">Forest</span>
+    </button>
+    <button class="theme-swatch" data-theme="ocean"         title="Ocean">
+      <span class="ts-preview ts-ocean"></span><span class="ts-label">Ocean</span>
+    </button>
+    <button class="theme-swatch" data-theme="rose"          title="Rose">
+      <span class="ts-preview ts-rose"></span><span class="ts-label">Rose</span>
+    </button>
+  </div>
+</div>
+
+<!-- ═══ USER CONTEXT MENU (avatar click in members panel) ═══════════ -->
+<div id="user-ctx-menu" class="ctx-menu hidden">
+  <div id="ctx-user-info" class="ctx-user-info"></div>
+  <div class="ctx-divider"></div>
+  <button class="ctx-item" id="ctx-send-dm">✉ Send private message</button>
+  <button class="ctx-item" id="ctx-mute-member">🔇 Mute member</button>
+  <button class="ctx-item danger" id="ctx-remove-member">✕ Remove from room</button>
+</div>
+
+<!-- ═══ AVATAR SETTINGS MODAL ═══════════════════════════════════════ -->
+<div id="avatar-modal" class="modal-overlay hidden">
+  <div class="modal modal-avatar">
+    <div class="modal-header"><span>AVATAR SETTINGS</span><button id="avatar-modal-close" class="icon-btn">✕</button></div>
+    <div class="av-modal-preview-row">
+      <div class="av-preview-wrap">
+        <div id="av-modal-preview" class="av-modal-preview"></div>
+        <span class="av-preview-label">Preview</span>
+      </div>
+      <div class="av-preview-info">
+        <p id="av-selected-name" class="av-selected-name">—</p>
+        <p id="av-selected-cat"  class="av-selected-cat">—</p>
+      </div>
+    </div>
+    <div class="av-cat-tabs" id="av-cat-tabs"></div>
+    <!-- Scroll wrapper: this scrolls; the grid inside is natural height with correct squares -->
+    <div class="av-grid-scroll">
+      <div id="av-grid" class="av-grid"></div>
+    </div>
+    <div class="av-section-label">Background color</div>
+    <div id="av-bg-swatches" class="bg-swatches"></div>
+    <div class="av-custom-row">
+      <label class="av-custom-label" for="av-custom-color">Custom</label>
+      <input type="color" id="av-custom-color" class="av-color-input"/>
+      <span id="av-custom-hex" class="av-custom-hex">#5b6af0</span>
+    </div>
+    <div id="av-modal-error" class="form-error hidden" style="margin-top:.8rem"></div>
+    <button id="av-save-btn" class="btn-primary" style="margin-top:1rem">Save avatar</button>
+  </div>
+</div>
+
+<!-- ═══ NICKNAME EDIT MODAL ══════════════════════════════════════════ -->
+<div id="nickname-modal" class="modal-overlay hidden">
+  <div class="modal">
+    <div class="modal-header"><span>EDIT NICKNAME</span><button id="nickname-modal-close" class="icon-btn">✕</button></div>
+    <div class="field">
+      <label>New username</label>
+      <input type="text" id="nickname-input" placeholder="Enter new username" maxlength="50" autocomplete="off"/>
+      <span class="field-hint">3–50 characters</span>
+    </div>
+    <div id="nickname-error" class="form-error hidden"></div>
+    <div class="modal-actions" style="margin-top:1rem">
+      <button id="nickname-cancel-btn" class="btn-secondary">Cancel</button>
+      <button id="nickname-save-btn" class="btn-primary">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ ADD MEMBER MODAL ═════════════════════════════════════════════ -->
+<div id="add-member-modal" class="modal-overlay hidden">
+  <div class="modal">
+    <div class="modal-header"><span>ADD MEMBER</span><button id="add-member-modal-close" class="icon-btn">✕</button></div>
+    <div class="field">
+      <label>Search user</label>
+      <input type="text" id="add-member-search" placeholder="Type username to search…" autocomplete="off"/>
+    </div>
+    <div id="add-member-results" class="user-search-results"></div>
+    <div id="add-member-error" class="form-error hidden"></div>
+  </div>
+</div>
+
+<!-- ═══ DM CREATE MODAL ══════════════════════════════════════════════ -->
+<div id="dm-modal" class="modal-overlay hidden">
+  <div class="modal">
+    <div class="modal-header"><span>NEW PRIVATE MESSAGE</span><button id="dm-modal-close" class="icon-btn">✕</button></div>
+    <div class="dm-target-row" id="dm-target-row"></div>
+    <div class="field">
+      <label>Room name</label>
+      <input type="text" id="dm-room-name" placeholder="e.g. chat-with-alice" maxlength="100"/>
+    </div>
+    <div id="dm-error" class="form-error hidden"></div>
+    <div class="modal-actions" style="margin-top:1rem">
+      <button id="dm-cancel-btn" class="btn-secondary">Cancel</button>
+      <button id="dm-create-btn" class="btn-primary">Create & open</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ RENAME CHANNEL MODAL ════════════════════════════════════════ -->
+<div id="rename-room-modal" class="modal-overlay hidden">
+  <div class="modal">
+    <div class="modal-header"><span>RENAME CHANNEL</span><button id="rename-modal-close" class="icon-btn">✕</button></div>
+    <div class="field">
+      <label>Channel name</label>
+      <input type="text" id="rename-room-input" placeholder="e.g. general" maxlength="100" autocomplete="off"/>
+    </div>
+    <div class="field">
+      <label>Description <span class="optional">(optional)</span></label>
+      <input type="text" id="rename-desc-input" placeholder="What's this channel about?" maxlength="200"/>
+    </div>
+    <div id="rename-room-error" class="form-error hidden"></div>
+    <div class="modal-actions" style="margin-top:1rem">
+      <button id="rename-cancel-btn" class="btn-secondary">Cancel</button>
+      <button id="rename-confirm-btn" class="btn-primary">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ CREATE CHANNEL MODAL ════════════════════════════════════════ -->
+<div id="create-room-modal" class="modal-overlay hidden">
+  <div class="modal">
+    <div class="modal-header"><span>CREATE CHANNEL</span><button id="modal-close-btn" class="icon-btn">✕</button></div>
+    <form id="create-room-form">
+      <div class="field"><label>Channel name</label><input type="text" id="room-name-input" placeholder="e.g. general" maxlength="100"/></div>
+      <div class="field"><label>Description <span class="optional">(optional)</span></label><input type="text" id="room-desc-input" placeholder="What's this about?" maxlength="200"/></div>
+      <div class="field">
+        <label>Visibility</label>
+        <div class="radio-group">
+          <label class="radio-label"><input type="radio" name="room-type" value="public" checked/> Public</label>
+          <label class="radio-label"><input type="radio" name="room-type" value="private"/> Private</label>
+        </div>
+      </div>
+      <div id="create-room-error" class="form-error hidden"></div>
+      <button type="submit" class="btn-primary">Create channel</button>
+    </form>
+  </div>
+</div>
+
+<!-- ═══ DELETE CHANNEL MODAL ════════════════════════════════════════ -->
+<div id="delete-room-modal" class="modal-overlay hidden">
+  <div class="modal modal-danger">
+    <div class="modal-header"><span>DELETE CHANNEL</span><button id="delete-modal-close-btn" class="icon-btn">✕</button></div>
+    <p class="modal-body-text">Delete <strong id="delete-room-name-label">#channel</strong>? This removes all messages permanently.</p>
+    <div class="modal-actions">
+      <button id="delete-cancel-btn" class="btn-secondary">Cancel</button>
+      <button id="delete-confirm-btn" class="btn-danger">Delete permanently</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="{{ node_backend }}/socket.io/socket.io.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
